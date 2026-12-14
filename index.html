@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Home</title>
+<style>
+  /* TV-first (1280x720 target), scales with vh/vw. Avoids newer CSS so older TV Chromium still works. */
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: #070a14;
+    color: #f4f6ff;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    position: relative;
+  }
+  /* soft aurora background */
+  .orb { position: absolute; border-radius: 50%; -webkit-filter: blur(9vh); filter: blur(9vh); opacity: .55; }
+  .o1 { width: 60vh; height: 60vh; left: -10vh; top: -15vh; background: #3b5bff; }
+  .o2 { width: 55vh; height: 55vh; right: -8vh; top: 10vh; background: #b02bff; opacity: .4; }
+  .o3 { width: 50vh; height: 50vh; left: 35vw; bottom: -25vh; background: #00c2a8; opacity: .35; }
+
+  #top { position: absolute; left: 6vw; right: 6vw; top: 6vh; height: 16vh; }
+  #greet { font-size: 2.8vh; color: #a9b4e0; letter-spacing: .15vh; text-transform: uppercase; }
+  #clock { font-size: 11vh; font-weight: 200; line-height: 1; margin-top: .8vh; letter-spacing: -.3vh; }
+  #date { font-size: 3vh; color: #a9b4e0; margin-top: 1.2vh; }
+
+  #weather {
+    position: absolute; right: 0; top: 0; padding: 2vh 3vh; border-radius: 2.4vh; text-align: right;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+  }
+  #temp { font-size: 6.5vh; font-weight: 300; line-height: 1; }
+  #wdesc { font-size: 2.4vh; color: #a9b4e0; margin-top: .8vh; }
+
+  #label { position: absolute; left: 6vw; top: 30.5vh; font-size: 2.6vh; color: #a9b4e0; letter-spacing: .15vh; text-transform: uppercase; }
+  #grid {
+    position: absolute; left: 6vw; right: 6vw; top: 36.5vh;
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 3.4vh 2.2vw;
+  }
+  a.tile {
+    display: block; position: relative; height: 22.5vh; border-radius: 2.6vh; text-decoration: none; color: #fff;
+    box-sizing: border-box; padding: 3vh 2.4vw; outline: none; overflow: hidden;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+    -webkit-transition: -webkit-transform .15s, box-shadow .15s, background .15s; transition: transform .15s, box-shadow .15s, background .15s;
+  }
+  a.tile .badge {
+    width: 9vh; height: 9vh; border-radius: 2.2vh; text-align: center; line-height: 9vh;
+    font-size: 4.6vh; font-weight: bold; box-shadow: 0 1vh 2.4vh rgba(0,0,0,.35);
+  }
+  a.tile .name { position: absolute; left: 2.4vw; bottom: 2.8vh; font-size: 3.2vh; font-weight: 600; }
+  a.tile .sub { position: absolute; left: 2.4vw; bottom: 7vh; font-size: 0; }
+  a.tile:focus {
+    background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.9);
+    -webkit-transform: scale(1.08); transform: scale(1.08);
+    box-shadow: 0 2vh 6vh rgba(0,0,0,.55), 0 0 0 .5vh rgba(255,255,255,.25);
+  }
+
+  #hint { position: absolute; bottom: 3.5vh; left: 0; right: 0; text-align: center; font-size: 2.2vh; color: #6c78a6; }
+  .key { display: inline-block; padding: .3vh 1.2vh; margin: 0 .6vh; border-radius: 1vh; background: rgba(255,255,255,.1); color: #c9d2f5; }
+</style>
+</head>
+<body>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+
+<div id="top">
+  <div id="greet">Good evening</div>
+  <div id="clock">--:--</div>
+  <div id="date"></div>
+  <div id="weather"><div id="temp">--</div><div id="wdesc">&nbsp;</div></div>
+</div>
+<div id="label">Your apps</div>
+<div id="grid"></div>
+<div id="hint"><span class="key">&#9664; &#9650; &#9660; &#9654;</span> move <span class="key">OK</span> open</div>
+
+<script>
+// ===== CONFIG: edit these =====
+var CITY = { name: "Nairobi", lat: -1.286, lon: 36.817 };
+var TILES = [
+  { name: "YouTube",     letter: "▶", bg: "linear-gradient(135deg,#ff4e45,#c4302b)", url: "https://www.youtube.com/tv" },
+  { name: "Netflix",     letter: "N",      bg: "linear-gradient(135deg,#f5222d,#8f0710)", url: "https://www.netflix.com" },
+  { name: "Prime Video", letter: "P",      bg: "linear-gradient(135deg,#2aa0ff,#0b5cad)", url: "https://www.primevideo.com" },
+  { name: "Showmax",     letter: "S",      bg: "linear-gradient(135deg,#b266ff,#5a1fa8)", url: "https://www.showmax.com" },
+  { name: "Twitch",      letter: "T",      bg: "linear-gradient(135deg,#9b6dff,#5a3aa8)", url: "https://www.twitch.tv" },
+  { name: "Spotify",     letter: "♪", bg: "linear-gradient(135deg,#2fe07a,#128a45)", url: "https://open.spotify.com" },
+  { name: "News",        letter: "☰", bg: "linear-gradient(135deg,#ffb347,#c46a00)", url: "https://news.google.com" },
+  { name: "Search",      letter: "G",      bg: "linear-gradient(135deg,#5b8cff,#2a4fd6)", url: "https://www.google.com" }
+];
+var COLS = 4;
+// ==============================
+
+var grid = document.getElementById("grid"), tiles = [];
+for (var i = 0; i < TILES.length; i++) {
+  var t = TILES[i], a = document.createElement("a");
+  a.className = "tile"; a.href = t.url;
+  a.innerHTML = '<div class="badge"></div><div class="name"></div>';
+  a.childNodes[0].style.background = t.bg;
+  a.childNodes[0].appendChild(document.createTextNode(t.letter));
+  a.childNodes[1].appendChild(document.createTextNode(t.name));
+  grid.appendChild(a); tiles.push(a);
+}
+function focusAt(i) { if (i >= 0 && i < tiles.length) tiles[i].focus(); }
+function current() { for (var i = 0; i < tiles.length; i++) if (tiles[i] === document.activeElement) return i; return -1; }
+focusAt(0);
+document.addEventListener("keydown", function (e) {
+  var k = e.keyCode, c = current();
+  if (c < 0) { focusAt(0); e.preventDefault(); return; }
+  if (k === 37) c -= 1; else if (k === 39) c += 1;
+  else if (k === 38) c -= COLS; else if (k === 40) c += COLS; else return;
+  e.preventDefault(); focusAt(c);
+});
+document.addEventListener("click", function () { if (current() < 0) focusAt(0); });
+
+var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function pad(n) { return n < 10 ? "0" + n : "" + n; }
+function tick() {
+  var d = new Date(), h = d.getHours();
+  document.getElementById("clock").textContent = pad(h) + ":" + pad(d.getMinutes());
+  document.getElementById("date").textContent = DAYS[d.getDay()] + ", " + d.getDate() + " " + MONTHS[d.getMonth()];
+  document.getElementById("greet").textContent = h < 12 ? "Good morning" : (h < 18 ? "Good afternoon" : "Good evening");
+}
+tick(); setInterval(tick, 10000);
+
+var WCODE = { 0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Fog",51:"Drizzle",53:"Drizzle",55:"Drizzle",
+  61:"Rain",63:"Rain",65:"Heavy rain",80:"Showers",81:"Showers",82:"Heavy showers",95:"Thunderstorm",96:"Thunderstorm",99:"Thunderstorm" };
+function weather() {
+  var x = new XMLHttpRequest();
+  x.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + CITY.lat + "&longitude=" + CITY.lon + "&current_weather=true");
+  x.onload = function () {
+    try {
+      var w = JSON.parse(x.responseText).current_weather;
+      document.getElementById("temp").textContent = Math.round(w.temperature) + "°C";
+      document.getElementById("wdesc").textContent = CITY.name + " · " + (WCODE[w.weathercode] || "");
+    } catch (err) {}
+  };
+  x.send();
+}
+weather(); setInterval(weather, 30 * 60 * 1000);
+</script>
+</body>
+</html>
