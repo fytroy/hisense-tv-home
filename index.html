@@ -3,37 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>TV Home</title>
 <style>
   /* Minimal dark. TV-first (1280x720), scales with vh/vw. Old-Chromium safe (no flex gap, no CSS vars). */
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: #0a0a0a; color: #ededed; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  *:focus { outline: none; }
 
   #top { position: absolute; left: 6vw; right: 6vw; top: 7vh; height: 16vh; }
   #clock { font-size: 10vh; font-weight: 200; line-height: 1; letter-spacing: -.2vh; }
+  #clock small { font-size: 3vh; color: #7a7a7a; letter-spacing: 0; margin-left: 1vh; }
   #date { font-size: 2.8vh; color: #7a7a7a; margin-top: 1.2vh; }
   #weather { position: absolute; right: 0; top: 1vh; text-align: right; }
   #temp { font-size: 5vh; font-weight: 200; line-height: 1; }
   #wdesc { font-size: 2.3vh; color: #7a7a7a; margin-top: 1vh; }
 
-  #grid {
-    position: absolute; left: 6vw; right: 6vw; top: 34vh;
-    display: grid; grid-template-columns: repeat(6, 1fr); grid-gap: 2.6vh 1.4vw;
+  #gear {
+    position: absolute; right: 6vw; top: 25vh; padding: 1vh 2vh; border-radius: 1.2vh; font-size: 2.2vh; color: #6a6a6a;
+    border: 1px solid transparent; text-decoration: none;
   }
+  #gear:focus { color: #fff; border-color: #f2f2f2; background: #1d1d1d; }
+
+  #grid { position: absolute; left: 6vw; right: 6vw; top: 34vh; display: grid; grid-template-columns: repeat(6, 1fr); grid-gap: 2.6vh 1.4vw; }
   a.tile {
     display: block; position: relative; height: 22vh; box-sizing: border-box; border-radius: 1.4vh;
-    text-decoration: none; color: #bdbdbd; outline: none; overflow: hidden;
-    background: #141414; border: 1px solid #222;
-    -webkit-transition: background .12s, border-color .12s, color .12s; transition: background .12s, border-color .12s, color .12s;
+    text-decoration: none; color: #bdbdbd; overflow: hidden; background: #141414; border: 1px solid #222;
+    -webkit-transition: background .12s, border-color .12s; transition: background .12s, border-color .12s;
   }
-  a.tile .letter { position: absolute; left: 0; right: 0; top: 4.2vh; text-align: center; font-size: 6vh; font-weight: 200; color: #8a8a8a; }
+  a.tile .icon { position: absolute; left: 0; right: 0; top: 3.6vh; height: 7vh; text-align: center; font-size: 6vh; line-height: 7vh; font-weight: 200; color: #8a8a8a; }
+  a.tile .icon img { height: 6vh; width: 6vh; opacity: .6; -webkit-filter: invert(1); filter: invert(1); vertical-align: middle; }
   a.tile .name { position: absolute; left: 0; right: 0; bottom: 3.4vh; text-align: center; font-size: 2.5vh; }
-  a.tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: .6vh; background: transparent; opacity: 0; }
-  a.tile:focus .bar { opacity: 1; }
+  a.tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: .6vh; opacity: 0; }
   a.tile:focus { background: #1d1d1d; border-color: #f2f2f2; color: #fff; }
-  a.tile:focus .letter { color: #fff; }
+  a.tile:focus .icon { color: #fff; }
+  a.tile:focus .icon img { opacity: 1; }
+  a.tile:focus .bar { opacity: 1; }
 
   #hint { position: absolute; bottom: 3.5vh; left: 0; right: 0; text-align: center; font-size: 2vh; color: #4d4d4d; }
+
+  /* settings */
+  #settings { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #0a0a0a; z-index: 5; }
+  #panel { position: absolute; left: 50%; top: 6vh; width: 50vw; margin-left: -25vw; height: 88vh; }
+  #panel h1 { font-size: 3.4vh; font-weight: 300; margin: 0 0 2vh 0; }
+  #rows { height: 72vh; overflow: hidden; }
+  .row { height: 5.4vh; line-height: 5.4vh; padding: 0 2vh; margin-bottom: .6vh; border-radius: 1vh; font-size: 2.4vh; color: #9a9a9a; border: 1px solid transparent; }
+  .row .val { float: right; color: #6a6a6a; }
+  .row.sep { height: 4vh; line-height: 4vh; font-size: 1.9vh; color: #4d4d4d; text-transform: uppercase; letter-spacing: .2vh; }
+  .row:focus { background: #1d1d1d; border-color: #f2f2f2; color: #fff; }
+  .row:focus .val { color: #fff; }
+  #shint { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 1.9vh; color: #4d4d4d; }
+
+  /* screensaver */
+  #saver { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 10; }
+  #sclock { position: absolute; font-size: 12vh; font-weight: 200; color: #3a3a3a; }
 </style>
 </head>
 <body>
@@ -42,76 +69,219 @@
   <div id="date"></div>
   <div id="weather"><div id="temp">--</div><div id="wdesc">&nbsp;</div></div>
 </div>
+<a id="gear" href="#" tabindex="0">&#9881; Settings</a>
 <div id="grid"></div>
 <div id="hint">Arrows to move &nbsp;&middot;&nbsp; OK to open</div>
 
+<div id="settings"><div id="panel"><h1>Settings</h1><div id="rows"></div>
+  <div id="shint">&#9664;&#9654; change &nbsp;&middot;&nbsp; on a tile: OK show/hide, &#9664;&#9654; reorder &nbsp;&middot;&nbsp; Back to close</div></div></div>
+<div id="saver"><div id="sclock">--:--</div></div>
+
 <script>
-// ===== CONFIG: edit these =====
-var CITY = { name: "Nairobi", lat: -1.286, lon: 36.817 };
-var TILES = [
-  { name: "YouTube",      letter: "▶", color: "#ff3b30", url: "https://www.youtube.com/tv" },
-  { name: "Netflix",      letter: "N",      color: "#e50914", url: "https://www.netflix.com" },
-  { name: "Prime Video",  letter: "P",      color: "#00a8e1", url: "https://www.primevideo.com" },
-  { name: "Showmax",      letter: "S",      color: "#a855f7", url: "https://www.showmax.com" },
-  { name: "Disney+",      letter: "D",      color: "#3b82f6", url: "https://www.disneyplus.com" },
-  { name: "Apple TV+",    letter: "A",      color: "#d4d4d4", url: "https://tv.apple.com" },
-  { name: "Twitch",       letter: "T",      color: "#9146ff", url: "https://www.twitch.tv" },
-  { name: "Spotify",      letter: "♪", color: "#1db954", url: "https://open.spotify.com" },
-  { name: "YouTube Music",letter: "M",      color: "#ff3b30", url: "https://music.youtube.com" },
-  { name: "News",         letter: "☰", color: "#f59e0b", url: "https://news.google.com" },
-  { name: "Sports",       letter: "●", color: "#22c55e", url: "https://www.espn.com" },
-  { name: "Search",       letter: "G",      color: "#4285f4", url: "https://www.google.com" }
+// ===== DEFAULTS: edit these (or use the Settings screen on the TV) =====
+var CITIES = [
+  { name: "Nairobi", lat: -1.286, lon: 36.817 }, { name: "Mombasa", lat: -4.043, lon: 39.668 },
+  { name: "Kisumu", lat: -0.092, lon: 34.768 },  { name: "Nakuru", lat: -0.303, lon: 36.080 },
+  { name: "Eldoret", lat: 0.514, lon: 35.270 },  { name: "Kampala", lat: 0.348, lon: 32.582 },
+  { name: "Dar es Salaam", lat: -6.792, lon: 39.208 }, { name: "London", lat: 51.507, lon: -0.128 },
+  { name: "New York", lat: 40.713, lon: -74.006 }
 ];
-var COLS = 6;
-// ==============================
+// icon = slug on simple-icons (used if "Logos" is on; falls back to the letter if it can't load)
+// Streaming-DRM sites (Netflix, Prime, Disney+, Apple TV+, Showmax) often won't play in a TV's web browser, so they sit last.
+var TILES = [
+  { id: "youtube",  name: "YouTube",       letter: "▶", icon: "youtube",      color: "#ff3b30", url: "https://www.youtube.com/tv" },
+  { id: "twitch",   name: "Twitch",        letter: "T",      icon: "twitch",       color: "#9146ff", url: "https://www.twitch.tv" },
+  { id: "spotify",  name: "Spotify",       letter: "♪", icon: "spotify",      color: "#1db954", url: "https://open.spotify.com" },
+  { id: "ytmusic",  name: "YouTube Music", letter: "M",      icon: "youtubemusic", color: "#ff3b30", url: "https://music.youtube.com" },
+  { id: "news",     name: "News",          letter: "☰", icon: "googlenews",   color: "#f59e0b", url: "https://news.google.com" },
+  { id: "sports",   name: "Sports",        letter: "●", icon: "espn",         color: "#22c55e", url: "https://www.espn.com" },
+  { id: "search",   name: "Search",        letter: "G",      icon: "google",       color: "#4285f4", url: "https://www.google.com" },
+  { id: "netflix",  name: "Netflix",       letter: "N",      icon: "netflix",      color: "#e50914", url: "https://www.netflix.com" },
+  { id: "prime",    name: "Prime Video",   letter: "P",      icon: "primevideo",   color: "#00a8e1", url: "https://www.primevideo.com" },
+  { id: "showmax",  name: "Showmax",       letter: "S",      icon: "showmax",      color: "#a855f7", url: "https://www.showmax.com" },
+  { id: "disney",   name: "Disney+",       letter: "D",      icon: "disneyplus",   color: "#3b82f6", url: "https://www.disneyplus.com" },
+  { id: "appletv",  name: "Apple TV+",     letter: "A",      icon: "appletv",      color: "#d4d4d4", url: "https://tv.apple.com" }
+];
+var COLS = 6, IDLE_CHOICES = [0, 2, 5, 10];
+var ICON_CDN = "https://cdn.jsdelivr.net/npm/simple-icons@11.14.0/icons/";
+// ======================================================================
 
-var grid = document.getElementById("grid"), tiles = [];
-for (var i = 0; i < TILES.length; i++) {
-  var t = TILES[i], a = document.createElement("a");
-  a.className = "tile"; a.href = t.url;
-  a.innerHTML = '<div class="letter"></div><div class="name"></div><div class="bar"></div>';
-  a.childNodes[0].appendChild(document.createTextNode(t.letter));
-  a.childNodes[1].appendChild(document.createTextNode(t.name));
-  a.childNodes[2].style.background = t.color;
-  grid.appendChild(a); tiles.push(a);
+// ---- settings (localStorage, with safe fallback) ----
+var S = { city: 0, h12: false, logos: true, idle: 5, hidden: {}, order: [] };
+function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+(function load() {
+  try { var j = JSON.parse(lsGet("tvhome.settings") || "null"); if (j) for (var k in S) if (j[k] !== undefined) S[k] = j[k]; } catch (e) {}
+  var have = {}, i;
+  for (i = 0; i < S.order.length; i++) have[S.order[i]] = 1;
+  var clean = [];
+  for (i = 0; i < S.order.length; i++) if (byId(S.order[i])) clean.push(S.order[i]);
+  for (i = 0; i < TILES.length; i++) if (!have[TILES[i].id]) clean.push(TILES[i].id);
+  S.order = clean;
+  if (S.city >= CITIES.length) S.city = 0;
+})();
+function save() { lsSet("tvhome.settings", JSON.stringify(S)); }
+function byId(id) { for (var i = 0; i < TILES.length; i++) if (TILES[i].id === id) return TILES[i]; return null; }
+
+// ---- home grid ----
+var grid = document.getElementById("grid"), gear = document.getElementById("gear"), tiles = [];
+function buildGrid() {
+  grid.innerHTML = ""; tiles = [];
+  for (var i = 0; i < S.order.length; i++) {
+    var t = byId(S.order[i]);
+    if (S.hidden[t.id]) continue;
+    var a = document.createElement("a");
+    a.className = "tile"; a.href = t.url; a.setAttribute("data-id", t.id);
+    a.innerHTML = '<div class="icon"></div><div class="name"></div><div class="bar"></div>';
+    var ic = a.childNodes[0];
+    if (S.logos && t.icon) {
+      var img = document.createElement("img"); img.alt = "";
+      img.onerror = (function (el, l) { return function () { el.innerHTML = ""; el.appendChild(document.createTextNode(l)); }; })(ic, t.letter);
+      img.src = ICON_CDN + t.icon + ".svg"; ic.appendChild(img);
+    } else ic.appendChild(document.createTextNode(t.letter));
+    a.childNodes[1].appendChild(document.createTextNode(t.name));
+    a.childNodes[2].style.background = t.color;
+    grid.appendChild(a); tiles.push(a);
+  }
 }
-function focusAt(i) { if (i >= 0 && i < tiles.length) tiles[i].focus(); }
-function current() { for (var i = 0; i < tiles.length; i++) if (tiles[i] === document.activeElement) return i; return -1; }
-focusAt(0);
-document.addEventListener("keydown", function (e) {
-  var k = e.keyCode, c = current();
-  if (c < 0) { focusAt(0); e.preventDefault(); return; }
-  if (k === 37) c -= 1; else if (k === 39) c += 1;
-  else if (k === 38) c -= COLS; else if (k === 40) c += COLS; else return;
-  e.preventDefault(); focusAt(c);
+function focusLast() {
+  var last = lsGet("tvhome.last"), n = 0;
+  for (var i = 0; i < tiles.length; i++) if (tiles[i].getAttribute("data-id") === last) n = i;
+  if (tiles.length) tiles[n].focus(); else gear.focus();
+}
+grid.addEventListener("click", function (e) {            // remember last-used tile
+  var el = e.target; while (el && el !== grid && el.className !== "tile") el = el.parentNode;
+  if (el && el.getAttribute) lsSet("tvhome.last", el.getAttribute("data-id"));
 });
-document.addEventListener("click", function () { if (current() < 0) focusAt(0); });
+gear.addEventListener("click", function (e) { e.preventDefault(); openSettings(); });
+window.addEventListener("pageshow", function () { if (!settingsOpen) focusLast(); });   // coming back with Back
 
+function homeKey(k, e) {
+  var c = -1, i;
+  for (i = 0; i < tiles.length; i++) if (tiles[i] === document.activeElement) c = i;
+  var onGear = document.activeElement === gear;
+  if (c < 0 && !onGear) { focusLast(); return true; }
+  if (onGear) { if (k === 40 && tiles.length) { focusLast(); return true; } return k >= 37 && k <= 40; }
+  var n = tiles.length;
+  if (k === 37 && c > 0) c--;
+  else if (k === 39 && c < n - 1) c++;
+  else if (k === 38) { if (c < COLS) { gear.focus(); return true; } c -= COLS; }
+  else if (k === 40) { if (c + COLS < n) c += COLS; else if (Math.floor(c / COLS) < Math.floor((n - 1) / COLS)) c = n - 1; }
+  else return k >= 37 && k <= 40;
+  tiles[c].focus(); return true;
+}
+
+// ---- settings screen ----
+var settingsOpen = false, sEl = document.getElementById("settings"), rowsEl = document.getElementById("rows"), rows = [];
+function cycle(arr, cur, d) { var i = 0; for (var j = 0; j < arr.length; j++) if (arr[j] === cur) i = j; return arr[(i + d + arr.length) % arr.length]; }
+function rowDefs() {
+  var defs = [
+    { sep: "General" },
+    { label: "City", value: CITIES[S.city].name, act: function (d) { S.city = (S.city + d + CITIES.length) % CITIES.length; weather(); } },
+    { label: "Clock", value: S.h12 ? "12-hour" : "24-hour", act: function () { S.h12 = !S.h12; tick(); } },
+    { label: "Icons", value: S.logos ? "Logos" : "Letters", act: function () { S.logos = !S.logos; } },
+    { label: "Screensaver", value: S.idle ? "after " + S.idle + " min" : "Off", act: function (d) { S.idle = cycle(IDLE_CHOICES, S.idle, d); resetIdle(); } },
+    { sep: "Tiles" }
+  ];
+  for (var i = 0; i < S.order.length; i++) (function (id, idx) {
+    defs.push({ label: byId(id).name, value: S.hidden[id] ? "Hidden" : "Shown", tile: true, idx: idx, id: id });
+  })(S.order[i], i);
+  defs.push({ sep: "" }); defs.push({ label: "Close", value: "", close: true });
+  return defs;
+}
+var defs = [];
+function renderSettings(focusIdx) {
+  defs = rowDefs(); rowsEl.innerHTML = ""; rows = [];
+  for (var i = 0; i < defs.length; i++) {
+    var d = defs[i], r = document.createElement("div");
+    if (d.sep !== undefined) { r.className = "row sep"; r.appendChild(document.createTextNode(d.sep)); rowsEl.appendChild(r); rows.push(null); continue; }
+    r.className = "row"; r.tabIndex = 0;
+    r.innerHTML = '<span class="val"></span><span class="lab"></span>';
+    r.childNodes[0].appendChild(document.createTextNode(d.value));
+    r.childNodes[1].appendChild(document.createTextNode(d.label));
+    rowsEl.appendChild(r); rows.push(r);
+  }
+  if (rows[focusIdx]) rows[focusIdx].focus();
+}
+function openSettings() { settingsOpen = true; sEl.style.display = "block"; renderSettings(1); }
+function closeSettings() { settingsOpen = false; sEl.style.display = "none"; save(); buildGrid(); focusLast(); }
+function settingsKey(k) {
+  var c = 0, i;
+  for (i = 0; i < rows.length; i++) if (rows[i] && rows[i] === document.activeElement) c = i;
+  var d = defs[c];
+  if (k === 38 || k === 40) {
+    var step = k === 38 ? -1 : 1, j = c + step;
+    while (j >= 0 && j < rows.length && !rows[j]) j += step;
+    if (j >= 0 && j < rows.length) rows[j].focus();
+    return true;
+  }
+  if (k === 13) {
+    if (d.close) { closeSettings(); return true; }
+    if (d.tile) S.hidden[d.id] = !S.hidden[d.id]; else if (d.act) d.act(1);
+    save(); renderSettings(c); return true;
+  }
+  if (k === 37 || k === 39) {
+    var dir = k === 37 ? -1 : 1;
+    if (d.tile) {                                   // reorder
+      var to = d.idx + dir;
+      if (to >= 0 && to < S.order.length) { var tmp = S.order[to]; S.order[to] = S.order[d.idx]; S.order[d.idx] = tmp; save(); renderSettings(c + dir); }
+    } else if (d.act) { d.act(dir); save(); renderSettings(c); }
+    return true;
+  }
+  return false;
+}
+
+// ---- clock / weather ----
 var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 function pad(n) { return n < 10 ? "0" + n : "" + n; }
+function fmt(d) { var h = d.getHours(); if (S.h12) { var ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return { t: h + ":" + pad(d.getMinutes()), ap: ap }; } return { t: pad(h) + ":" + pad(d.getMinutes()), ap: "" }; }
 function tick() {
-  var d = new Date();
-  document.getElementById("clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  var d = new Date(), f = fmt(d), c = document.getElementById("clock");
+  c.textContent = f.t; if (f.ap) { var s = document.createElement("small"); s.appendChild(document.createTextNode(f.ap)); c.appendChild(s); }
+  document.getElementById("sclock").textContent = f.t + (f.ap ? " " + f.ap : "");
   document.getElementById("date").textContent = DAYS[d.getDay()] + ", " + d.getDate() + " " + MONTHS[d.getMonth()];
 }
-tick(); setInterval(tick, 10000);
-
 var WCODE = { 0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Fog",51:"Drizzle",53:"Drizzle",55:"Drizzle",
   61:"Rain",63:"Rain",65:"Heavy rain",80:"Showers",81:"Showers",82:"Heavy showers",95:"Thunderstorm",96:"Thunderstorm",99:"Thunderstorm" };
 function weather() {
-  var x = new XMLHttpRequest();
-  x.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + CITY.lat + "&longitude=" + CITY.lon + "&current_weather=true");
+  var city = CITIES[S.city], x = new XMLHttpRequest();
+  x.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + city.lat + "&longitude=" + city.lon + "&current_weather=true");
   x.onload = function () {
     try {
       var w = JSON.parse(x.responseText).current_weather;
       document.getElementById("temp").textContent = Math.round(w.temperature) + "°C";
-      document.getElementById("wdesc").textContent = CITY.name + " · " + (WCODE[w.weathercode] || "");
+      document.getElementById("wdesc").textContent = city.name + " · " + (WCODE[w.weathercode] || "");
     } catch (err) {}
   };
   x.send();
 }
-weather(); setInterval(weather, 30 * 60 * 1000);
+
+// ---- screensaver (dim moving clock, protects against burn-in) ----
+var saverOn = false, idleTimer = null, moveTimer = null, saver = document.getElementById("saver"), sclock = document.getElementById("sclock");
+function moveClock() { sclock.style.left = Math.floor(Math.random() * 55 + 5) + "vw"; sclock.style.top = Math.floor(Math.random() * 65 + 5) + "vh"; }
+function showSaver() { saverOn = true; saver.style.display = "block"; moveClock(); moveTimer = setInterval(moveClock, 60000); }
+function hideSaver() { saverOn = false; saver.style.display = "none"; clearInterval(moveTimer); }
+function resetIdle() { clearTimeout(idleTimer); if (S.idle && !saverOn) idleTimer = setTimeout(showSaver, S.idle * 60000); }
+
+// ---- keys ----
+var BACK = { 8: 1, 27: 1, 461: 1, 10009: 1, 4: 1, 166: 1 };
+document.addEventListener("keydown", function (e) {
+  var k = e.keyCode;
+  if (saverOn) { hideSaver(); resetIdle(); e.preventDefault(); e.stopPropagation(); return; }   // first key just wakes
+  resetIdle();
+  if (BACK[k]) {
+    if (settingsOpen) { closeSettings(); e.preventDefault(); } else { try { history.back(); } catch (x) {} e.preventDefault(); }
+    return;
+  }
+  var handled = settingsOpen ? settingsKey(k) : homeKey(k, e);
+  if (handled) e.preventDefault();
+}, true);
+document.addEventListener("mousemove", function () { if (saverOn) hideSaver(); resetIdle(); });
+
+// ---- init ----
+buildGrid(); focusLast(); tick(); setInterval(tick, 10000); weather(); setInterval(weather, 30 * 60 * 1000); resetIdle();
+try { if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
 </script>
 </body>
 </html>
